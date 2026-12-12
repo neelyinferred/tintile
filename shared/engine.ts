@@ -18,6 +18,13 @@ export type GameState = {
   passesInRow: number;
   lastMove?: LastMove;
   endReason?: "out_of_tiles" | "no_moves";
+  /**
+   * Set once a player uses all their tiles with the bag empty: the number of
+   * final turns the other players still get. The game ends when it reaches 0.
+   */
+  finalTurnsLeft?: number;
+  /** Seat of the player who went out first (and earned the bonus). */
+  wentOut?: number;
 };
 
 export type EngineResult = { ok: true; state: GameState } | { ok: false; reason: string };
@@ -61,6 +68,19 @@ function advance(state: GameState): void {
   state.turnNumber += 1;
 }
 
+/**
+ * After a move during the final round: use up one final turn, and end the game
+ * when everyone has had theirs. Returns true if the game ended.
+ */
+function spendFinalTurn(state: GameState): boolean {
+  if (state.finalTurnsLeft == null) return false;
+  state.finalTurnsLeft -= 1;
+  if (state.finalTurnsLeft > 0) return false;
+  state.status = "finished";
+  state.endReason = "out_of_tiles";
+  return true;
+}
+
 export function winners(state: GameState): number[] {
   const top = Math.max(...state.players.map((p) => p.score));
   return state.players.flatMap((p, i) => (p.score === top ? [i] : []));
@@ -82,11 +102,16 @@ export function applyPlay(prev: GameState, player: number, placements: readonly 
   state.passesInRow = 0;
   state.lastMove = { player, kind: "play", cells: placements.map(({ x, y }) => ({ x, y })), score: result.score };
 
-  if (me.hand.length === 0) {
+  if (state.finalTurnsLeft != null) {
+    // Final round: no more bonuses; the game ends after the last player's turn.
+    if (!spendFinalTurn(state)) advance(state);
+  } else if (me.hand.length === 0) {
+    // First to go out with the bag empty: +6, then everyone else gets one last turn.
     me.score += FINISH_BONUS;
     state.lastMove.score += FINISH_BONUS;
-    state.status = "finished";
-    state.endReason = "out_of_tiles";
+    state.wentOut = player;
+    state.finalTurnsLeft = state.players.length - 1;
+    advance(state);
   } else {
     advance(state);
   }
@@ -122,7 +147,9 @@ export function applyPass(prev: GameState, player: number): EngineResult {
   const state = structuredClone(prev);
   state.passesInRow += 1;
   state.lastMove = { player, kind: "pass" };
-  if (state.passesInRow >= state.players.length) {
+  if (state.finalTurnsLeft != null) {
+    if (!spendFinalTurn(state)) advance(state);
+  } else if (state.passesInRow >= state.players.length) {
     state.status = "finished";
     state.endReason = "no_moves";
   } else {

@@ -107,8 +107,9 @@ export function useNewKeyAlert(keys: readonly string[] | undefined): Set<string>
  * to true, and returns a counter that increments each time so components can
  * replay their visual cue. `alertOnMount` also fires if `active` is already
  * true on the first render (e.g. a game that just started on your turn).
+ * `quiet` only alerts when the tab is in the background, with no visual cue.
  */
-export function useTurnAlert(active: boolean, alertOnMount = false): number {
+export function useTurnAlert(active: boolean, alertOnMount = false, quiet = false): number {
   const prev = useRef<boolean | null>(null);
   const [count, setCount] = useState(0);
   useEffect(() => {
@@ -116,9 +117,13 @@ export function useTurnAlert(active: boolean, alertOnMount = false): number {
     prev.current = active;
     if (!active) return;
     if (was === false || (was === null && alertOnMount)) {
+      if (quiet) {
+        if (document.hidden) alertTurn();
+        return;
+      }
       alertTurn();
       setCount((c) => c + 1);
     }
-  }, [active, alertOnMount]);
+  }, [active, alertOnMount, quiet]);
   return count;
 }

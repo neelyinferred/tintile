@@ -13,6 +13,8 @@ export type GameView = NonNullable<FunctionReturnType<typeof api.games.get>>;
 export function Lobby({ game }: { game: GameView }) {
   const start = useMutation(api.games.start);
   const leave = useMutation(api.games.leave);
+  const addBot = useMutation(api.games.addBot);
+  const removeBot = useMutation(api.games.removeBot);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const link = gameLink(game.code);
@@ -57,15 +59,33 @@ export function Lobby({ game }: { game: GameView }) {
         <ul className="players">
           {game.players.map((p, i) => (
             <li key={p.guestId}>
+              {p.bot && <span aria-hidden>🤖</span>}
               {p.name}
               {i === game.you?.seat && <span className="tag">you</span>}
               {p.isHost && <span className="tag">host</span>}
+              {p.bot && game.isHost && (
+                <button className="remove" aria-label={`Remove ${p.name}`} onClick={() => act(() => removeBot({ secret, gameId: game.id, guestId: p.guestId }))}>
+                  ×
+                </button>
+              )}
             </li>
           ))}
         </ul>
+        {game.isHost && game.players.length < MAX_PLAYERS && (
+          <div className="add-bot">
+            <span className="muted small">Add a computer player:</span>
+            <div className="row">
+              {(["easy", "medium", "hard"] as const).map((level) => (
+                <button key={level} className="btn" onClick={() => act(() => addBot({ secret, gameId: game.id, level }))}>
+                  + {level[0].toUpperCase() + level.slice(1)}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {game.isHost ? (
           <button className="btn primary big" disabled={!enough} onClick={() => act(() => start({ secret, gameId: game.id }))}>
-            {enough ? "Start game" : "Waiting for players…"}
+            {enough ? "Start game" : "Invite a friend or add a computer player"}
           </button>
         ) : (
           <p className="muted">Waiting for the host to start the game…</p>

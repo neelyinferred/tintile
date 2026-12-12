@@ -12,6 +12,7 @@ import { errorMessage } from "../lib/errors";
 import { PALETTES, updateSettings, useSettings, type PaletteKey } from "../lib/settings";
 import { Logo } from "../App";
 import { useTurnAlert } from "../lib/alerts";
+import { HowToPlayModal } from "../components/HowToPlay";
 import { formatDuration, timerLevel, useNow } from "../lib/time";
 import type { GameView } from "./Lobby";
 
@@ -34,6 +35,7 @@ export function GameScreen({ game }: { game: GameView }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [showRules, setShowRules] = useState(false);
 
   // A new turn (anyone's) clears whatever was being arranged.
   useEffect(() => {
@@ -57,11 +59,15 @@ export function GameScreen({ game }: { game: GameView }) {
   const boardMap = useMemo(() => toBoardMap(game.board), [game.board]);
   const preview = pending.length ? evaluateMove(boardMap, pending) : null;
   const hints = useMemo(
-    () => (settings.hints && myTurn && selected != null ? legalCells(boardMap, pending, selected) : []),
+    // A selected tile that's already on the board is being moved, so leave it out of `pending`.
+    () => (settings.hints && myTurn && selected != null ? legalCells(boardMap, pending.filter((p) => p.tile !== selected), selected) : []),
     [settings.hints, myTurn, selected, boardMap, pending],
   );
   // Chime + visual cue when the turn passes to you, or when the game starts on your turn.
-  const alertCount = useTurnAlert(myTurn, game.turnNumber === 1 && game.board.length === 0);
+  // Against only computer players the turn comes straight back every move, so stay quiet
+  // unless the tab is in the background.
+  const onlyBotOpponents = !!you && game.players.every((p, i) => i === you.seat || p.bot);
+  const alertCount = useTurnAlert(myTurn, game.turnNumber === 1 && game.board.length === 0, onlyBotOpponents);
   const [banner, setBanner] = useState(false);
   useEffect(() => {
     if (!alertCount) return;
@@ -80,11 +86,14 @@ export function GameScreen({ game }: { game: GameView }) {
     };
   }, [myTurn, game.code]);
 
+  /** Put a tile on an empty cell. If it's already on the board this turn, move it there. */
   function place(tile: TileId, cell: Cell) {
     if (!myTurn || swapping) return;
     const k = cellKey(cell.x, cell.y);
-    if (boardMap.has(k) || pending.some((p) => cellKey(p.x, p.y) === k)) return;
-    setPending((ps) => [...ps.filter((p) => p.tile !== tile), { ...cell, tile }]);
+    if (boardMap.has(k) || pending.some((p) => p.tile !== tile && cellKey(p.x, p.y) === k)) return;
+    setPending((ps) =>
+      ps.some((p) => p.tile === tile) ? ps.map((p) => (p.tile === tile ? { ...cell, tile } : p)) : [...ps, { ...cell, tile }],
+    );
     setSelected(null);
     setError(null);
   }
@@ -102,10 +111,17 @@ export function GameScreen({ game }: { game: GameView }) {
     setSelected((s) => (s === tile ? null : tile));
   }
 
+  /** Tap a placed tile to pick it up (it stays put, highlighted); tap it again to send it back to your hand. */
+  function tapPending(index: number) {
+    const tile = pending[index].tile;
+    if (selected === tile) returnPending(index);
+    else setSelected(tile);
+  }
+
   function returnPending(index: number) {
-    const p = pending[index];
+    const tile = pending[index].tile;
     setPending((ps) => ps.filter((_, i) => i !== index));
-    setSelected(p.tile);
+    if (selected === tile) setSelected(null);
   }
 
   async function act(fn: () => Promise<unknown>) {
@@ -140,6 +156,7 @@ export function GameScreen({ game }: { game: GameView }) {
       <header className="game-header">
         <Logo small />
         <span className="muted">Game {game.code}</span>
+        <button className="icon-btn help-btn" onClick={() => setShowRules(true)} aria-label="How to play">?</button>
         <button className="icon-btn" onClick={() => setShowSettings(true)} aria-label="Settings">⚙︎</button>
       </header>
 
@@ -149,7 +166,10 @@ export function GameScreen({ game }: { game: GameView }) {
             key={i === you?.seat ? `${p.guestId}-${alertCount}` : p.guestId}
             className={`score${playing && i === game.turn ? " turn" : ""}${i === you?.seat ? " me" : ""}${i === you?.seat && alertCount ? " alerted" : ""}`}
           >
-            <span className="name">{i === you?.seat ? "You" : p.name}</span>
+            <span className="name">
+              {p.bot && <span aria-label="Computer player">🤖 </span>}
+              {i === you?.seat ? "You" : p.bot ? p.name.replace(/^Computer \((\w+)\)/, "$1") : p.name}
+            </span>
             <span className="pts">{p.score}</span>
             <span className="tiles" aria-label={`${p.handCount} tiles in hand`}>{"▪".repeat(p.handCount)}</span>
             <span className="time" title="Total time spent on turns">{formatDuration(totalTime(i))}</span>
@@ -163,7 +183,7 @@ export function GameScreen({ game }: { game: GameView }) {
 
       <div className="status-row">
         <p className={`status${myTurn ? " mine" : ""}`} aria-live="polite">
-          {statusText(game, myTurn, current?.name)}
+          {statusText(game, myTurn, current?.name, !!current?.bot)}
         </p>
         {playing && (
           <span
@@ -179,12 +199,15 @@ export function GameScreen({ game }: { game: GameView }) {
       <Board
         board={game.board}
         pending={pending}
-        highlight={pending.length ? [] : lastCells}
+        highlight={lastCells}
         hints={hints}
         interactive={myTurn && !swapping}
         glowKey={myTurn ? alertCount : 0}
+        selectedTile={selected}
         onCellTap={(cell) => selected != null && place(selected, cell)}
-        onPendingTap={returnPending}
+        onPendingTap={tapPending}
+        onPendingMove={(index, cell) => place(pending[index].tile, cell)}
+        onPendingReturn={returnPending}
       />
 
       {you && playing && (
@@ -204,7 +227,9 @@ export function GameScreen({ game }: { game: GameView }) {
                       ? game.bagCount > 0
                         ? "None of your tiles fit. Swap some tiles."
                         : "None of your tiles fit. You'll have to pass."
-                      : selected != null
+                      : selected != null && pendingTiles.has(selected)
+                        ? "Tap a spot to move it there, or tap it again to put it back."
+                        : selected != null
                         ? "Tap a spot on the board."
                         : "Tap or drag a tile onto the board.")}
             </p>
@@ -220,8 +245,8 @@ export function GameScreen({ game }: { game: GameView }) {
               </>
             ) : pending.length > 0 ? (
               <>
-                <button className="btn" onClick={() => setPending((ps) => ps.slice(0, -1))}>Undo</button>
-                <button className="btn" onClick={() => setPending([])}>Recall all</button>
+                <button className="btn" onClick={() => { setPending((ps) => ps.slice(0, -1)); setSelected(null); }}>Undo</button>
+                <button className="btn" onClick={() => { setPending([]); setSelected(null); }}>Recall all</button>
                 <button className="btn primary" disabled={busy || !preview?.ok} onClick={confirm}>
                   Confirm{preview?.ok ? ` +${preview.score}` : ""}
                 </button>
@@ -252,11 +277,12 @@ export function GameScreen({ game }: { game: GameView }) {
 
       {game.status === "finished" && <GameOver game={game} />}
       {showSettings && <Settings onClose={() => setShowSettings(false)} />}
+      {showRules && <HowToPlayModal onClose={() => setShowRules(false)} />}
     </div>
   );
 }
 
-function statusText(game: GameView, myTurn: boolean, currentName?: string): string {
+function statusText(game: GameView, myTurn: boolean, currentName?: string, currentIsBot = false): string {
   if (game.status === "finished") return "Game over";
   const lm = game.lastMove;
   const who = lm ? (lm.player === game.you?.seat ? "You" : game.players[lm.player].name) : "";
@@ -268,7 +294,13 @@ function statusText(game: GameView, myTurn: boolean, currentName?: string): stri
         ? `${who} swapped ${lm.count} tile${lm.count > 1 ? "s" : ""}. `
         : `${who} passed. `;
   const opening = game.board.length === 0 ? " Play the first tiles anywhere." : "";
-  return last + (myTurn ? "Your turn." + opening : `Waiting for ${currentName}…`);
+  if (game.finalTurnsLeft != null && game.wentOut != null) {
+    // Final round: say who went out, and whose last turn it is.
+    const out = game.wentOut === game.you?.seat ? "You" : game.players[game.wentOut].name;
+    const outNote = lm?.kind === "play" && lm.player === game.wentOut ? `${out} used all ${out === "You" ? "your" : "their"} tiles (+6)! ` : last;
+    return outNote + (myTurn ? "Your last turn." : `${currentName}'s last turn${currentIsBot ? " (thinking…)" : "…"}`);
+  }
+  return last + (myTurn ? "Your turn." + opening : currentIsBot ? `${currentName} is thinking…` : `Waiting for ${currentName}…`);
 }
 
 function GameOver({ game }: { game: GameView }) {
@@ -284,7 +316,9 @@ function GameOver({ game }: { game: GameView }) {
       <div className="modal">
         <h2>{title}</h2>
         <p className="muted">
-          {game.endReason === "out_of_tiles" ? "A player used all their tiles (+6 bonus)." : "No one could play any more tiles."}
+          {game.endReason === "out_of_tiles"
+            ? `${game.wentOut != null ? (game.wentOut === game.you?.seat ? "You" : game.players[game.wentOut].name) : "A player"} used all their tiles (+6 bonus), and everyone else had one last turn.`
+            : "No one could play any more tiles."}
         </p>
         <ol className="final">
           {ranked.map((p) => (

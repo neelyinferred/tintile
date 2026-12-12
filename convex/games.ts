@@ -1,9 +1,16 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { internal } from "./_generated/api";
+import { botLevel } from "./schema";
 import type { Doc, Id } from "./_generated/dataModel";
 import { guestBySecret, requireGuest } from "./guests";
 import { applyPass, applyPlay, applySwap, startGame, type EngineResult, type GameState } from "../shared/engine";
 import { MAX_PLAYERS, MIN_PLAYERS } from "../shared/tiles";
+import type { BotLevel } from "../shared/ai";
+
+const BOT_LABEL: Record<BotLevel, string> = { easy: "Easy", medium: "Medium", hard: "Hard" };
+/** A computer player "thinks" for 0.9–1.8s so people can follow what it played. */
+const botDelay = () => 900 + Math.floor(Math.random() * 900);
 
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O, 1/I/L
 const CODE_LENGTH = 5;
@@ -17,7 +24,7 @@ async function gameByCode(ctx: QueryCtx, code: string) {
     .unique();
 }
 
-async function seatsInOrder(ctx: QueryCtx, game: Doc<"games">) {
+export async function seatsInOrder(ctx: QueryCtx, game: Doc<"games">) {
   const seats = await ctx.db
     .query("seats")
     .withIndex("by_game", (q) => q.eq("gameId", game._id))
@@ -38,7 +45,12 @@ async function loadForMove(ctx: MutationCtx, secret: string, gameId: Id<"games">
   const seats = await seatsInOrder(ctx, game);
   const me = game.players.findIndex((p) => p.guestId === guest._id);
   if (me < 0) throw new ConvexError("You're not playing in this game.");
-  const state: GameState = {
+  return { game, seats, me, state: stateOf(game, seats) };
+}
+
+/** The engine's view of a game in progress. */
+export function stateOf(game: Doc<"games">, seats: Doc<"seats">[]): GameState {
+  return {
     status: "playing",
     board: game.board,
     bag: game.bag,
@@ -47,8 +59,9 @@ async function loadForMove(ctx: MutationCtx, secret: string, gameId: Id<"games">
     turnNumber: game.turnNumber,
     passesInRow: game.passesInRow,
     lastMove: game.lastMove,
+    finalTurnsLeft: game.finalTurnsLeft,
+    wentOut: game.wentOut,
   };
-  return { game, seats, me, state };
 }
 
 const turnStart = (game: Doc<"games">) => game.turnStartedAt ?? game.updatedAt;
@@ -57,7 +70,7 @@ const turnStart = (game: Doc<"games">) => game.turnStartedAt ?? game.updatedAt;
  * Write the engine's new state. `mover` is the seat that just took a turn (omit when
  * starting the game); the time since the turn began is added to their total.
  */
-async function save(ctx: MutationCtx, game: Doc<"games">, seats: Doc<"seats">[], result: EngineResult, mover?: number) {
+export async function save(ctx: MutationCtx, game: Doc<"games">, seats: Doc<"seats">[], result: EngineResult, mover?: number) {
   if (!result.ok) throw new ConvexError(result.reason);
   const s = result.state;
   const now = Date.now();
@@ -75,6 +88,8 @@ async function save(ctx: MutationCtx, game: Doc<"games">, seats: Doc<"seats">[],
     passesInRow: s.passesInRow,
     lastMove: s.lastMove,
     endReason: s.endReason,
+    finalTurnsLeft: s.finalTurnsLeft,
+    wentOut: s.wentOut,
     turnStartedAt: now,
     updatedAt: now,
   });
@@ -82,6 +97,10 @@ async function save(ctx: MutationCtx, game: Doc<"games">, seats: Doc<"seats">[],
     const hand = s.players[i].hand;
     const old = seats[i].hand;
     if (hand.length !== old.length || hand.some((t, j) => t !== old[j])) await ctx.db.patch(seats[i]._id, { hand });
+  }
+  // If a computer player is up next, schedule its move.
+  if (s.status === "playing" && game.players[s.turn].bot) {
+    await ctx.scheduler.runAfter(botDelay(), internal.bots.takeTurn, { gameId: game._id, turnNumber: s.turnNumber });
   }
 }
 
@@ -107,12 +126,15 @@ export const get = query({
         name: p.name,
         score: p.score,
         timeMs: p.timeMs ?? 0,
+        bot: p.bot ?? null,
         handCount: seats[i].hand.length,
         isHost: p.guestId === game.hostId,
       })),
       board: game.board,
       bagCount: game.bag.length,
       turnStartedAt: turnStart(game),
+      finalTurnsLeft: game.finalTurnsLeft ?? null,
+      wentOut: game.wentOut ?? null,
       turn: game.turn,
       turnNumber: game.turnNumber,
       lastMove: game.lastMove ?? null,
@@ -222,13 +244,68 @@ export const leave = mutation({
       .unique();
     if (seat) await ctx.db.delete(seat._id);
     const players = game.players.filter((p) => p.guestId !== guest._id);
-    if (players.length === 0) {
+    const humans = players.filter((p) => !p.bot);
+    if (humans.length === 0) {
+      // Only computer players would be left: delete the game and them.
+      for (const p of players) await removeBotRecords(ctx, gameId, p.guestId);
       await ctx.db.delete(gameId);
       return;
     }
     await ctx.db.patch(gameId, {
       players,
-      hostId: game.hostId === guest._id ? players[0].guestId : game.hostId,
+      hostId: game.hostId === guest._id ? humans[0].guestId : game.hostId,
+      updatedAt: Date.now(),
+    });
+  },
+});
+
+async function removeBotRecords(ctx: MutationCtx, gameId: Id<"games">, guestId: Id<"guests">) {
+  const seat = await ctx.db
+    .query("seats")
+    .withIndex("by_game_guest", (q) => q.eq("gameId", gameId).eq("guestId", guestId))
+    .unique();
+  if (seat) await ctx.db.delete(seat._id);
+  const g = await ctx.db.get(guestId);
+  if (g?.bot) await ctx.db.delete(guestId);
+}
+
+async function requireHostInLobby(ctx: MutationCtx, secret: string, gameId: Id<"games">) {
+  const guest = await requireGuest(ctx, secret);
+  const game = await ctx.db.get(gameId);
+  if (!game) throw new ConvexError("That game doesn't exist.");
+  if (game.hostId !== guest._id) throw new ConvexError("Only the host can change the players.");
+  if (game.status !== "lobby") throw new ConvexError("The game has already started.");
+  return game;
+}
+
+/** Host adds a computer player to an open seat. */
+export const addBot = mutation({
+  args: { secret: v.string(), gameId: v.id("games"), level: botLevel },
+  handler: async (ctx, { secret, gameId, level }) => {
+    const game = await requireHostInLobby(ctx, secret, gameId);
+    if (game.players.length >= MAX_PLAYERS) throw new ConvexError(`The game is full (${MAX_PLAYERS} players).`);
+    const sameLevel = game.players.filter((p) => p.bot === level).length;
+    const name = `Computer (${BOT_LABEL[level]})${sameLevel ? ` ${sameLevel + 1}` : ""}`;
+    // The secret has a ':' so it fails the sign-in format check: nobody can act as this player.
+    const guestId = await ctx.db.insert("guests", { secret: `bot:${gameId}:${game.players.length}:${Date.now()}`, name, bot: level });
+    await ctx.db.insert("seats", { gameId, guestId, hand: [] });
+    await ctx.db.patch(gameId, {
+      players: [...game.players, { guestId, name, score: 0, bot: level }],
+      updatedAt: Date.now(),
+    });
+  },
+});
+
+/** Host removes a computer player before the game starts. */
+export const removeBot = mutation({
+  args: { secret: v.string(), gameId: v.id("games"), guestId: v.id("guests") },
+  handler: async (ctx, { secret, gameId, guestId }) => {
+    const game = await requireHostInLobby(ctx, secret, gameId);
+    const player = game.players.find((p) => p.guestId === guestId);
+    if (!player?.bot) throw new ConvexError("That player isn't a computer player.");
+    await removeBotRecords(ctx, gameId, guestId);
+    await ctx.db.patch(gameId, {
+      players: game.players.filter((p) => p.guestId !== guestId),
       updatedAt: Date.now(),
     });
   },

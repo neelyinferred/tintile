@@ -6,6 +6,7 @@ import { goToGame } from "../lib/route";
 import { errorMessage } from "../lib/errors";
 import { Logo } from "../App";
 import { NameForm } from "./NameForm";
+import { RulesContent } from "../components/HowToPlay";
 import { useNewKeyAlert } from "../lib/alerts";
 import { formatAgo, useNow } from "../lib/time";
 
@@ -102,13 +103,7 @@ export function Home({ name }: { name: string }) {
 
       <details className="rules">
         <summary>How to play</summary>
-        <ul>
-          <li>Each player holds 6 tiles. There are 6 colors and 6 shapes, with 3 copies of every tile.</li>
-          <li>On your turn, place one or more tiles in a single row or column, or swap some of your tiles with the bag.</li>
-          <li>Every line must share one color (all different shapes) or one shape (all different colors). No line can contain the same tile twice.</li>
-          <li>Score 1 point per tile in every line you make or add to. Completing a line of 6 earns a 6-point bonus.</li>
-          <li>When the bag is empty, the first player to use all their tiles gets 6 bonus points and ends the game.</li>
-        </ul>
+        <RulesContent />
       </details>
     </div>
   );

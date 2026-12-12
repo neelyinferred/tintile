@@ -192,7 +192,65 @@ describe("engine", () => {
     expect(applySwap(s, 0, [T(0, 0), T(0, 1)]).ok).toBe(false);
   });
 
-  it("ends with a bonus when a player empties their hand and the bag is empty", () => {
+  it("going out with the bag empty gives +6, then every other player gets one last turn", () => {
+    const s: GameState = {
+      status: "playing",
+      board: [at(0, 0, T(0, 3))],
+      bag: [],
+      players: [
+        { score: 0, hand: [T(0, 2)] }, // will go out
+        { score: 0, hand: [T(1, 3), T(4, 4)] },
+        { score: 0, hand: [T(0, 3, 1)] }, // a duplicate; can't play next to (0,0)
+      ],
+      turn: 0,
+      turnNumber: 1,
+      passesInRow: 0,
+    };
+    const r1 = applyPlay(s, 0, [at(1, 0, T(0, 2))]);
+    if (!r1.ok) throw new Error(r1.reason);
+    expect(r1.state.status).toBe("playing");
+    expect(r1.state.players[0].score).toBe(2 + 6);
+    expect(r1.state.finalTurnsLeft).toBe(2);
+    expect(r1.state.wentOut).toBe(0);
+    expect(r1.state.turn).toBe(1);
+
+    // Player 1's last turn: plays blue leaf under red leaf.
+    const r2 = applyPlay(r1.state, 1, [at(0, 1, T(1, 3))]);
+    if (!r2.ok) throw new Error(r2.reason);
+    expect(r2.state.status).toBe("playing");
+    expect(r2.state.finalTurnsLeft).toBe(1);
+    expect(r2.state.turn).toBe(2);
+
+    // Player 2's last turn: nothing fits, so they pass, and the game ends.
+    const r3 = applyPass(r2.state, 2);
+    if (!r3.ok) throw new Error(r3.reason);
+    expect(r3.state.status).toBe("finished");
+    expect(r3.state.endReason).toBe("out_of_tiles");
+    expect(winners(r3.state)).toEqual([0]);
+  });
+
+  it("no second bonus for going out during the final round", () => {
+    const s: GameState = {
+      status: "playing",
+      board: [at(0, 0, T(0, 3))],
+      bag: [],
+      players: [
+        { score: 0, hand: [T(0, 2)] },
+        { score: 0, hand: [T(1, 3)] }, // can also go out
+      ],
+      turn: 0,
+      turnNumber: 1,
+      passesInRow: 0,
+    };
+    const r1 = applyPlay(s, 0, [at(1, 0, T(0, 2))]);
+    if (!r1.ok) throw new Error(r1.reason);
+    const r2 = applyPlay(r1.state, 1, [at(0, 1, T(1, 3))]);
+    if (!r2.ok) throw new Error(r2.reason);
+    expect(r2.state.players[1].score).toBe(2); // no +6
+    expect(r2.state.status).toBe("finished");
+  });
+
+  it("a two-player game ends after the other player's single final turn", () => {
     const s = fixed();
     s.bag = [];
     s.board = [at(0, 0, T(0, 3))];
@@ -200,10 +258,13 @@ describe("engine", () => {
     s.turn = 1;
     const r = applyPlay(s, 1, [at(1, 0, T(0, 2))]);
     if (!r.ok) throw new Error(r.reason);
-    expect(r.state.status).toBe("finished");
-    expect(r.state.endReason).toBe("out_of_tiles");
+    expect(r.state.status).toBe("playing");
     expect(r.state.players[1].score).toBe(2 + 6);
-    expect(winners(r.state)).toEqual([1]);
+    expect(r.state.turn).toBe(0);
+    const end = applyPass(r.state, 0);
+    if (!end.ok) throw new Error(end.reason);
+    expect(end.state.status).toBe("finished");
+    expect(end.state.endReason).toBe("out_of_tiles");
   });
 
   it("only allows passing when the bag is empty, and ends when everyone passes", () => {

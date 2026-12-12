@@ -27,6 +27,10 @@ Then open http://localhost:5173. To play against yourself, open a second browser
 - Every line must share one attribute (all the same color or all the same shape), with no duplicate tiles.
 - You score 1 point per tile in each line you add to or create.
 - Completing a line of all 6 earns a +6 bonus.
+- Once the bag is empty, the first player to use all their tiles earns a +6 bonus. Then every other player gets one last turn.
+- The game also ends if no one can play.
+- You can add computer players (Easy, Medium or Hard) to any open seat in the lobby.
+- Tap **?** during a game to see the rules without leaving the board.
 
 ## Tile design
 

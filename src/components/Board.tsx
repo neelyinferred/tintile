@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { cellKey, type Cell, type Placement } from "../../shared/rules";
 import { TileFace } from "./Tile";
 
@@ -15,6 +16,12 @@ type Props = {
   interactive: boolean;
   onCellTap: (cell: Cell) => void;
   onPendingTap: (index: number) => void;
+  /** Dragging a tile placed this turn onto another empty cell. */
+  onPendingMove: (index: number, cell: Cell) => void;
+  /** Dragging a tile placed this turn back onto the hand. */
+  onPendingReturn: (index: number) => void;
+  /** The tile currently picked up, if it's one placed this turn. */
+  selectedTile?: number | null;
   /** Changes each time the board should play its "your turn" glow; 0 = none. */
   glowKey?: number;
 };
@@ -31,7 +38,7 @@ export function cellAtPoint(clientX: number, clientY: number): Cell | null {
   return { x, y };
 }
 
-export function Board({ board, pending, highlight, hints, interactive, onCellTap, onPendingTap, glowKey = 0 }: Props) {
+export function Board({ board, pending, highlight, hints, interactive, onCellTap, onPendingTap, onPendingMove, onPendingReturn, selectedTile = null, glowKey = 0 }: Props) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>({ x: -CELL / 2, y: -CELL / 2, s: 1 });
   const viewRef = useRef(view);
@@ -103,7 +110,21 @@ export function Board({ board, pending, highlight, hints, interactive, onCellTap
 
   // ----- Pan, pinch and tap -----
   const pointers = useRef(new Map<number, { x: number; y: number }>());
-  const gesture = useRef<{ moved: number; startView: View; startDist?: number; startMid?: { x: number; y: number } }>(null);
+  const gesture = useRef<{
+    moved: number;
+    startView: View;
+    startDist?: number;
+    startMid?: { x: number; y: number };
+    tileIndex?: number; // set when the gesture started on a tile placed this turn
+  }>(null);
+  const [dragging, setDragging] = useState<{ index: number; x: number; y: number } | null>(null);
+  const dropTarget = useRef<HTMLElement | null>(null);
+  const setDropTarget = (el: HTMLElement | null) => {
+    if (dropTarget.current === el) return;
+    dropTarget.current?.classList.remove("drop-target");
+    el?.classList.add("drop-target");
+    dropTarget.current = el;
+  };
 
   const local = (clientX: number, clientY: number) => {
     const r = viewportRef.current!.getBoundingClientRect();
@@ -115,8 +136,15 @@ export function Board({ board, pending, highlight, hints, interactive, onCellTap
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const pts = [...pointers.current.values()];
     if (pts.length === 1) {
-      gesture.current = { moved: 0, startView: viewRef.current };
+      const pendingEl = interactive ? (e.target as HTMLElement).closest<HTMLElement>("[data-pending]") : null;
+      gesture.current = {
+        moved: 0,
+        startView: viewRef.current,
+        tileIndex: pendingEl ? Number(pendingEl.dataset.pending) : undefined,
+      };
     } else if (pts.length === 2) {
+      setDragging(null);
+      setDropTarget(null);
       const [a, b] = pts;
       gesture.current = {
         moved: TAP_SLOP + 1, // a pinch is never a tap
@@ -137,7 +165,14 @@ export function Board({ board, pending, highlight, hints, interactive, onCellTap
       const dx = e.clientX - prev.x;
       const dy = e.clientY - prev.y;
       g.moved += Math.abs(dx) + Math.abs(dy);
-      if (g.moved > TAP_SLOP) setView((v) => ({ ...v, x: v.x + dx, y: v.y + dy }));
+      if (g.moved <= TAP_SLOP) return;
+      if (g.tileIndex != null) {
+        // Dragging a placed tile: show it under the finger and mark where it would land.
+        setDragging({ index: g.tileIndex, x: e.clientX, y: e.clientY });
+        setDropTarget(document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>(".cell.empty, .hand") ?? null);
+        return;
+      }
+      setView((v) => ({ ...v, x: v.x + dx, y: v.y + dy }));
     } else if (pts.length === 2 && g.startDist && g.startMid) {
       const [a, b] = pts;
       const v0 = g.startView;
@@ -158,6 +193,16 @@ export function Board({ board, pending, highlight, hints, interactive, onCellTap
     else if (pointers.current.size === 1) {
       // Lifting one finger of a pinch: continue as a pan from here, never a tap.
       gesture.current = { moved: TAP_SLOP + 1, startView: viewRef.current };
+    }
+    if (g?.tileIndex != null && wasSingle && g.moved > TAP_SLOP) {
+      setDragging(null);
+      setDropTarget(null);
+      if (e.type === "pointercancel") return;
+      const under = document.elementFromPoint(e.clientX, e.clientY);
+      const cell = cellAtPoint(e.clientX, e.clientY);
+      if (cell) onPendingMove(g.tileIndex, cell);
+      else if (under?.closest(".hand, .tray")) onPendingReturn(g.tileIndex);
+      return;
     }
     if (!g || !wasSingle || g.moved > TAP_SLOP || e.type === "pointercancel" || !interactive) return;
     const el = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-pending],[data-cell]");
@@ -231,7 +276,9 @@ export function Board({ board, pending, highlight, hints, interactive, onCellTap
               <div
                 key={k}
                 data-pending={isPending ? o.pendingIndex : undefined}
-                className={`cell tile${isPending ? " pending" : ""}${lastSet.has(k) ? " last" : ""}`}
+                className={`cell tile${isPending ? " pending" : ""}${isPending && o.tile === selectedTile ? " selected" : ""}${
+                  dragging && dragging.index === o.pendingIndex ? " dragging" : ""
+                }${lastSet.has(k) ? " last" : ""}`}
                 style={{ left: x * CELL, top: y * CELL }}
               >
                 <TileFace tile={o.tile} />
@@ -241,6 +288,14 @@ export function Board({ board, pending, highlight, hints, interactive, onCellTap
         </div>
       </div>
       {glowKey > 0 && <div key={glowKey} className="board-glow" aria-hidden />}
+      {dragging &&
+        pending[dragging.index] &&
+        createPortal(
+          <div className="drag-ghost" style={{ left: dragging.x, top: dragging.y, width: CELL * view.s, height: CELL * view.s }}>
+            <TileFace tile={pending[dragging.index].tile} />
+          </div>,
+          document.body,
+        )}
       <div className="board-tools">
         <button onClick={() => zoomBy(1.25)} aria-label="Zoom in">+</button>
         <button onClick={() => zoomBy(0.8)} aria-label="Zoom out">−</button>

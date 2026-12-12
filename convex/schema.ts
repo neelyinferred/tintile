@@ -2,6 +2,7 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
 const cell = v.object({ x: v.number(), y: v.number() });
+export const botLevel = v.union(v.literal("easy"), v.literal("medium"), v.literal("hard"));
 
 export default defineSchema({
   // A guest is a browser that picked a display name. `secret` is a random token
@@ -10,6 +11,7 @@ export default defineSchema({
   guests: defineTable({
     secret: v.string(),
     name: v.string(),
+    bot: v.optional(botLevel), // set for computer players; their secret can never be used to sign in
   }).index("by_secret", ["secret"]),
 
   games: defineTable({
@@ -18,7 +20,7 @@ export default defineSchema({
     hostId: v.id("guests"),
     // Seat order. Names are copied in at join time so the game reads in one fetch.
     // timeMs: total time this player has spent on their turns (optional: older games lack it).
-    players: v.array(v.object({ guestId: v.id("guests"), name: v.string(), score: v.number(), timeMs: v.optional(v.number()) })),
+    players: v.array(v.object({ guestId: v.id("guests"), name: v.string(), score: v.number(), timeMs: v.optional(v.number()), bot: v.optional(botLevel) })),
     board: v.array(v.object({ x: v.number(), y: v.number(), tile: v.number() })),
     bag: v.array(v.number()), // hidden: never returned by queries
     turn: v.number(),
@@ -35,6 +37,10 @@ export default defineSchema({
     // When the current turn began. Optional for games started before timers existed;
     // for those, updatedAt (set on every move) is the same moment.
     turnStartedAt: v.optional(v.number()),
+    // Final round: after a player uses all their tiles (bag empty), each other player gets one
+    // last turn. finalTurnsLeft counts those down; wentOut is the seat that went out first.
+    finalTurnsLeft: v.optional(v.number()),
+    wentOut: v.optional(v.number()),
     updatedAt: v.number(),
   }).index("by_code", ["code"]),
 
