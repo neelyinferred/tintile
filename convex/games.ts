@@ -51,20 +51,32 @@ async function loadForMove(ctx: MutationCtx, secret: string, gameId: Id<"games">
   return { game, seats, me, state };
 }
 
-async function save(ctx: MutationCtx, game: Doc<"games">, seats: Doc<"seats">[], result: EngineResult) {
+const turnStart = (game: Doc<"games">) => game.turnStartedAt ?? game.updatedAt;
+
+/**
+ * Write the engine's new state. `mover` is the seat that just took a turn (omit when
+ * starting the game); the time since the turn began is added to their total.
+ */
+async function save(ctx: MutationCtx, game: Doc<"games">, seats: Doc<"seats">[], result: EngineResult, mover?: number) {
   if (!result.ok) throw new ConvexError(result.reason);
   const s = result.state;
+  const now = Date.now();
   await ctx.db.patch(game._id, {
     status: s.status,
     board: s.board,
     bag: s.bag,
-    players: game.players.map((p, i) => ({ ...p, score: s.players[i].score })),
+    players: game.players.map((p, i) => ({
+      ...p,
+      score: s.players[i].score,
+      timeMs: (p.timeMs ?? 0) + (i === mover ? Math.max(0, now - turnStart(game)) : 0),
+    })),
     turn: s.turn,
     turnNumber: s.turnNumber,
     passesInRow: s.passesInRow,
     lastMove: s.lastMove,
     endReason: s.endReason,
-    updatedAt: Date.now(),
+    turnStartedAt: now,
+    updatedAt: now,
   });
   for (let i = 0; i < seats.length; i++) {
     const hand = s.players[i].hand;
@@ -94,11 +106,13 @@ export const get = query({
         guestId: p.guestId,
         name: p.name,
         score: p.score,
+        timeMs: p.timeMs ?? 0,
         handCount: seats[i].hand.length,
         isHost: p.guestId === game.hostId,
       })),
       board: game.board,
       bagCount: game.bag.length,
+      turnStartedAt: turnStart(game),
       turn: game.turn,
       turnNumber: game.turnNumber,
       lastMove: game.lastMove ?? null,
@@ -137,6 +151,7 @@ export const mine = query({
           yourTurn: g.status === "playing" && g.turn === seat,
           winners: g.status === "finished" ? winnersOf(g) : [],
           updatedAt: g.updatedAt,
+          turnStartedAt: turnStart(g),
         };
       })
       .sort((a, b) => {
@@ -245,7 +260,7 @@ export const play = mutation({
       throw new ConvexError("Invalid position.");
     }
     const { game, seats, me, state } = await loadForMove(ctx, secret, gameId);
-    await save(ctx, game, seats, applyPlay(state, me, placements));
+    await save(ctx, game, seats, applyPlay(state, me, placements), me);
   },
 });
 
@@ -253,7 +268,7 @@ export const swap = mutation({
   args: { secret: v.string(), gameId: v.id("games"), tiles: v.array(v.number()) },
   handler: async (ctx, { secret, gameId, tiles }) => {
     const { game, seats, me, state } = await loadForMove(ctx, secret, gameId);
-    await save(ctx, game, seats, applySwap(state, me, tiles));
+    await save(ctx, game, seats, applySwap(state, me, tiles), me);
   },
 });
 
@@ -261,6 +276,6 @@ export const pass = mutation({
   args: { secret: v.string(), gameId: v.id("games") },
   handler: async (ctx, { secret, gameId }) => {
     const { game, seats, me, state } = await loadForMove(ctx, secret, gameId);
-    await save(ctx, game, seats, applyPass(state, me));
+    await save(ctx, game, seats, applyPass(state, me), me);
   },
 });

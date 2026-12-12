@@ -12,6 +12,7 @@ import { errorMessage } from "../lib/errors";
 import { PALETTES, updateSettings, useSettings, type PaletteKey } from "../lib/settings";
 import { Logo } from "../App";
 import { useTurnAlert } from "../lib/alerts";
+import { formatDuration, timerLevel, useNow } from "../lib/time";
 import type { GameView } from "./Lobby";
 
 export function GameScreen({ game }: { game: GameView }) {
@@ -124,6 +125,9 @@ export function GameScreen({ game }: { game: GameView }) {
   const doPass = () => act(() => passMut({ secret, gameId: game.id }));
 
   const current = game.players[game.turn];
+  const now = useNow(playing);
+  const turnElapsed = playing ? Math.max(0, now - game.turnStartedAt) : 0;
+  const totalTime = (i: number) => game.players[i].timeMs + (playing && i === game.turn ? turnElapsed : 0);
   const lastCells = game.lastMove?.kind === "play" ? game.lastMove.cells : [];
 
   return (
@@ -148,6 +152,7 @@ export function GameScreen({ game }: { game: GameView }) {
             <span className="name">{i === you?.seat ? "You" : p.name}</span>
             <span className="pts">{p.score}</span>
             <span className="tiles" aria-label={`${p.handCount} tiles in hand`}>{"▪".repeat(p.handCount)}</span>
+            <span className="time" title="Total time spent on turns">{formatDuration(totalTime(i))}</span>
           </div>
         ))}
         <div className="bag" title="Tiles left in the bag">
@@ -156,9 +161,20 @@ export function GameScreen({ game }: { game: GameView }) {
         </div>
       </div>
 
-      <p className={`status${myTurn ? " mine" : ""}`} aria-live="polite">
-        {statusText(game, myTurn, current?.name)}
-      </p>
+      <div className="status-row">
+        <p className={`status${myTurn ? " mine" : ""}`} aria-live="polite">
+          {statusText(game, myTurn, current?.name)}
+        </p>
+        {playing && (
+          <span
+            className={`turn-timer ${timerLevel(turnElapsed)}`}
+            title={myTurn ? "How long you've had this turn" : `How long ${current?.name} has had this turn`}
+            aria-hidden
+          >
+            ⏱ {formatDuration(turnElapsed)}
+          </span>
+        )}
+      </div>
 
       <Board
         board={game.board}
@@ -274,6 +290,7 @@ function GameOver({ game }: { game: GameView }) {
           {ranked.map((p) => (
             <li key={p.guestId} className={game.winners.includes(p.i) ? "winner" : ""}>
               <span>{p.i === game.you?.seat ? "You" : p.name}</span>
+              <span className="final-time" title="Total time spent on turns">{formatDuration(p.timeMs)}</span>
               <b>{p.score}</b>
             </li>
           ))}

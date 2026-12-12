@@ -7,6 +7,7 @@ import { errorMessage } from "../lib/errors";
 import { Logo } from "../App";
 import { NameForm } from "./NameForm";
 import { useNewKeyAlert } from "../lib/alerts";
+import { formatAgo, useNow } from "../lib/time";
 
 export function Home({ name }: { name: string }) {
   const games = useQuery(api.games.mine, { secret });
@@ -37,6 +38,7 @@ export function Home({ name }: { name: string }) {
   const fresh = useNewKeyAlert(myTurnCodes);
 
   const active = games?.filter((g) => g.status !== "finished") ?? [];
+  const now = useNow(active.some((g) => g.status === "playing"), 30_000);
   const finished = games?.filter((g) => g.status === "finished").slice(0, 10) ?? [];
 
   return (
@@ -71,7 +73,9 @@ export function Home({ name }: { name: string }) {
                 <button onClick={() => goToGame(g.code)} className={`${g.yourTurn ? "your-turn" : ""}${g.yourTurn && fresh.has(g.code) ? " alerted" : ""}`}>
                   <span className="code">{g.code}</span>
                   <span className="who">{g.players.map((p) => p.name).join(", ")}</span>
-                  <span className="state">{g.status === "lobby" ? "Waiting to start" : g.yourTurn ? "Your turn" : "Their turn"}</span>
+                  <span className="state">{g.status === "lobby"
+                      ? "Waiting to start"
+                      : `${g.yourTurn ? "Your turn" : "Their turn"} · ${formatAgo(now - g.turnStartedAt)}`}</span>
                 </button>
               </li>
             ))}

@@ -17,7 +17,8 @@ export default defineSchema({
     status: v.union(v.literal("lobby"), v.literal("playing"), v.literal("finished")),
     hostId: v.id("guests"),
     // Seat order. Names are copied in at join time so the game reads in one fetch.
-    players: v.array(v.object({ guestId: v.id("guests"), name: v.string(), score: v.number() })),
+    // timeMs: total time this player has spent on their turns (optional: older games lack it).
+    players: v.array(v.object({ guestId: v.id("guests"), name: v.string(), score: v.number(), timeMs: v.optional(v.number()) })),
     board: v.array(v.object({ x: v.number(), y: v.number(), tile: v.number() })),
     bag: v.array(v.number()), // hidden: never returned by queries
     turn: v.number(),
@@ -31,6 +32,9 @@ export default defineSchema({
       ),
     ),
     endReason: v.optional(v.union(v.literal("out_of_tiles"), v.literal("no_moves"))),
+    // When the current turn began. Optional for games started before timers existed;
+    // for those, updatedAt (set on every move) is the same moment.
+    turnStartedAt: v.optional(v.number()),
     updatedAt: v.number(),
   }).index("by_code", ["code"]),
 
