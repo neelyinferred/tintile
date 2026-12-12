@@ -138,15 +138,11 @@ input:focus-visible, .btn:focus-visible, .hand-tile:focus-visible { outline: 3px
 /* Tiles you've placed this turn: amber ring. Picked up (selected): lifted, thicker ring. */
 .cell.tile.pending > svg { box-shadow: 0 0 0 3px var(--accent), 0 4px 8px rgba(0,0,0,.35); cursor: grab; }
 .cell.tile.pending.selected { z-index: 2; }
-.cell.tile.pending.selected > svg { transform: translateY(-4px) scale(1.04); box-shadow: 0 0 0 4px #ffd27a, 0 0 16px 4px rgba(255,190,80,.7), 0 8px 14px rgba(0,0,0,.35); }
+.cell.tile.pending.selected > svg { transform: translateY(-4px) scale(1.04); box-shadow: 0 0 0 5px var(--accent), 0 8px 14px rgba(0,0,0,.35); }
 .cell.tile.pending.dragging > svg { opacity: .3; }
-/* The previous player's play: a soft white glow that stays until the next move. */
+/* The previous player's play: a dashed white outline that stays until the next move. */
 .cell.tile.last { z-index: 1; }
-.cell.tile.last > svg {
-  box-shadow: inset 0 -3px 0 rgba(0,0,0,.12), 0 0 0 3px rgba(255,255,255,.95), 0 0 14px 5px rgba(255,255,255,.45);
-  animation: last-in .9s ease-out;
-}
-@keyframes last-in { from { box-shadow: inset 0 -3px 0 rgba(0,0,0,.12), 0 0 0 3px #fff, 0 0 28px 12px rgba(255,255,255,.85); } }
+.cell.tile.last > svg { outline: 3px dashed #fff; outline-offset: 2px; }
 .hand.drop-target { outline: 2px dashed var(--accent); outline-offset: 4px; border-radius: 10px; }
 .board-tools { position: absolute; right: 8px; bottom: 8px; display: flex; flex-direction: column; gap: 6px; }
 .board-tools button {
@@ -231,7 +227,7 @@ legend { font-weight: 600; margin-bottom: 6px; }
 @media (prefers-reduced-motion: reduce) {
   .game-list button.alerted { animation: none; }
   .turn-banner { animation: none; }
-  .score.alerted, .board-glow, .cell.tile.last > svg { animation: none; }
+  .score.alerted, .board-glow { animation: none; }
 }
 
 /* ---------- How to play ---------- */
