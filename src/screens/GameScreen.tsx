@@ -273,7 +273,7 @@ export function GameScreen({ game }: { game: GameView }) {
         </div>
       )}
 
-      {!you && playing && <p className="tray muted center-text">You're watching this game.</p>}
+      {!you && playing && <p className="tray muted center-text watching">You're watching. This game started before you joined.</p>}
 
       {game.status === "finished" && <GameOver game={game} />}
       {showSettings && <Settings onClose={() => setShowSettings(false)} />}

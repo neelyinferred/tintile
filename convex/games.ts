@@ -10,7 +10,8 @@ import type { BotLevel } from "../shared/ai";
 
 const BOT_LABEL: Record<BotLevel, string> = { easy: "Easy", medium: "Medium", hard: "Hard" };
 /** A computer player "thinks" for 0.9–1.8s so people can follow what it played. */
-const botDelay = () => 900 + Math.floor(Math.random() * 900);
+// Computer players wait 5–10 seconds before moving, so their turns feel like a person's.
+const botDelay = () => 5000 + Math.floor(Math.random() * 5000);
 
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O, 1/I/L
 const CODE_LENGTH = 5;
@@ -220,7 +221,7 @@ export const join = mutation({
     if (!game) throw new ConvexError("No game found with that code.");
     if (game.players.some((p) => p.guestId === guest._id)) return game.code;
     if (game.status !== "lobby") throw new ConvexError("That game has already started.");
-    if (game.players.length >= MAX_PLAYERS) throw new ConvexError(`That game is full (${MAX_PLAYERS} players).`);
+    if (game.players.length >= MAX_PLAYERS) throw new ConvexError(`That game is full (${MAX_PLAYERS} players). You can watch once it starts.`);
     await ctx.db.patch(game._id, {
       players: [...game.players, { guestId: guest._id, name: guest.name, score: 0 }],
       updatedAt: Date.now(),
