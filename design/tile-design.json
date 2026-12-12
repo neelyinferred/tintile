@@ -1,0 +1,22 @@
+{
+ "shapes": ["crescent", "drop", "mountain", "leaf", "sun", "flower"],
+ "palettes": {
+  "default": {
+   "label": "Standard",
+   "colors": ["#E63946", "#F4A261", "#E9C46A", "#2A9D8F", "#3A86FF", "#8338EC"]
+  },
+  "colorblind": {
+   "label": "Colorblind-friendly",
+   "colors": ["#C1121F", "#F79009", "#F06FAE", "#2E9E44", "#4CC9F0", "#4B2A9B"]
+  }
+ },
+ "tile": "Ivory",
+ "tileColor": "#F5EFE3",
+ "radius": 10,
+ "shapeSize": 85,
+ "notes": [
+  "Colors are identified by index 0-5 in game logic, never by name or hex. Palette index i in every palette is the same logical color.",
+  "Palette choice is a per-player, client-only display setting (saved locally). It is never sent to the server or shown to other players.",
+  "The colorblind palette was checked against deuteranopia and protanopia simulations: all six colors remain distinct."
+ ]
+}

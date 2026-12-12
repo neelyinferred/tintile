@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tintile — Tile Designer</title>
+<style>
+  :root { --bg:#EEF0F3; --ink:#1d2330; --muted:#6b7280; --tile:#F5EFE3; --radius:18; --size:0.72; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:24px 32px 8px; }
+  h1 { margin:0; font-size:26px; letter-spacing:-0.02em; }
+  header p { margin:4px 0 0; color:var(--muted); }
+  main { display:grid; grid-template-columns: 320px 1fr; gap:28px; padding:16px 32px 48px; align-items:start; }
+  aside { background:#fff; border-radius:14px; padding:18px; box-shadow:0 1px 3px rgba(0,0,0,.08); position:sticky; top:16px; }
+  aside h2 { font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:18px 0 8px; }
+  aside h2:first-child { margin-top:0; }
+  .pool { display:grid; grid-template-columns:repeat(6,1fr); gap:6px; }
+  .pool button { aspect-ratio:1; border:2px solid #e5e7eb; border-radius:8px; background:#fafafa; padding:4px; cursor:pointer; color:#374151; }
+  .pool button.on { border-color:#2563eb; background:#eff6ff; color:#1d4ed8; }
+  .pool svg { width:100%; height:100%; display:block; }
+  .count { font-size:12px; color:var(--muted); margin-top:6px; }
+  .count.bad { color:#dc2626; }
+  .opts { display:flex; flex-direction:column; gap:6px; }
+  .opt { display:flex; align-items:center; gap:10px; padding:7px 9px; border:2px solid #e5e7eb; border-radius:8px; cursor:pointer; background:#fff; text-align:left; font:inherit; color:inherit; }
+  .opt.on { border-color:#2563eb; background:#eff6ff; }
+  .sw { display:flex; gap:3px; margin-left:auto; }
+  .sw i { width:14px; height:14px; border-radius:3px; display:block; }
+  .chip { width:22px; height:22px; border-radius:5px; border:1px solid rgba(0,0,0,.15); }
+  label.range { display:flex; justify-content:space-between; font-size:13px; margin-top:8px; }
+  input[type=range] { width:100%; }
+  .seg { display:grid; grid-template-columns:repeat(5,1fr); gap:4px; }
+  .seg button { font:12px system-ui; padding:6px 2px; border:2px solid #e5e7eb; border-radius:6px; background:#fff; cursor:pointer; }
+  .seg button.on { border-color:#2563eb; background:#eff6ff; }
+  section.card { background:#fff; border-radius:14px; padding:20px 22px; box-shadow:0 1px 3px rgba(0,0,0,.08); margin-bottom:24px; }
+  section.card h3 { margin:0 0 4px; font-size:16px; }
+  section.card p.sub { margin:0 0 16px; color:var(--muted); font-size:13px; }
+  .grid { display:grid; grid-template-columns:repeat(6, minmax(0, 92px)); gap:10px; }
+  .tile { aspect-ratio:1; background:var(--tile); border-radius:calc(var(--radius) * 1%); display:flex; align-items:center; justify-content:center; box-shadow: inset 0 -4px 0 rgba(0,0,0,.12), 0 2px 4px rgba(0,0,0,.18); }
+  .tile svg { width:calc(var(--size) * 100%); height:calc(var(--size) * 100%); display:block; overflow:visible; }
+  .hand { display:flex; gap:6px; flex-wrap:wrap; }
+  .hand .tile { width:44px; }
+  .hand.tiny .tile { width:28px; box-shadow: inset 0 -2px 0 rgba(0,0,0,.12), 0 1px 2px rgba(0,0,0,.18); }
+  .board { display:grid; grid-template-columns:repeat(9, 52px); grid-auto-rows:52px; gap:3px; background:var(--felt,#2f5d50); padding:14px; border-radius:12px; width:max-content; }
+  .board .tile { width:52px; }
+  .board .empty { background:transparent; }
+  .sim-wrap { transition: filter .2s; }
+  .notes { font-size:13px; color:var(--muted); margin-top:14px; }
+  code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-size:12px; }
+  #export { width:100%; font:12px ui-monospace, monospace; height:110px; margin-top:6px; border:1px solid #e5e7eb; border-radius:8px; padding:8px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <filter id="protan"><feColorMatrix type="matrix" values="0.567 0.433 0 0 0  0.558 0.442 0 0 0  0 0.242 0.758 0 0  0 0 0 1 0"/></filter>
+  <filter id="deutan"><feColorMatrix type="matrix" values="0.625 0.375 0 0 0  0.7 0.3 0 0 0  0 0.3 0.7 0 0  0 0 0 1 0"/></filter>
+  <filter id="tritan"><feColorMatrix type="matrix" values="0.95 0.05 0 0 0  0 0.433 0.567 0 0  0 0.475 0.525 0 0  0 0 0 1 0"/></filter>
+</svg>
+
+<header>
+  <h1>Tintile · Tile Designer</h1>
+  <p>Pick 6 shapes, a palette and a tile style. Use the colorblind preview to check that all 36 tiles stay distinct.</p>
+</header>
+
+<main>
+  <aside>
+    <h2>Shapes — pick 6</h2>
+    <div class="pool" id="pool"></div>
+    <div class="count" id="count"></div>
+
+    <h2>Palette</h2>
+    <div class="opts" id="palettes"></div>
+
+    <h2>Tile style</h2>
+    <div class="opts" id="tiles"></div>
+
+    <h2>Proportions</h2>
+    <label class="range"><span>Corner radius</span><span id="rv"></span></label>
+    <input type="range" id="radius" min="0" max="40" value="18">
+    <label class="range"><span>Shape size</span><span id="sv"></span></label>
+    <input type="range" id="size" min="50" max="90" value="72">
+
+    <h2>Vision preview</h2>
+    <div class="seg" id="vision"></div>
+
+    <h2>Current design</h2>
+    <textarea id="export" readonly></textarea>
+  </aside>
+
+  <div class="sim-wrap" id="sim">
+    <section class="card">
+      <h3>Full set — 6 colors × 6 shapes</h3>
+      <p class="sub">The game has 3 copies of each tile, 108 in all.</p>
+      <div class="grid" id="grid"></div>
+    </section>
+
+    <section class="card">
+      <h3>On the board</h3>
+      <p class="sub">Lines that share a color or a shape, roughly the size they'll be in play.</p>
+      <div class="board" id="board"></div>
+    </section>
+
+    <section class="card">
+      <h3>Legibility at small sizes</h3>
+      <p class="sub">A player's hand at 44px, then at 28px (about phone size).</p>
+      <div class="hand" id="hand"></div>
+      <div style="height:12px"></div>
+      <div class="hand tiny" id="hand2"></div>
+      <p class="notes">If two shapes blur together at 28px, swap one of them out.</p>
+    </section>
+  </div>
+</main>
+
+<script>
+// All shapes live in a 100×100 box and are drawn with currentColor.
+const SHAPES = {
+  triangle: `<polygon points="50,14 88,80 12,80" stroke="currentColor" stroke-width="6" stroke-linejoin="round" fill="currentColor"/>`,
+  hexagon:  `<polygon points="86,50 68,81.2 32,81.2 14,50 32,18.8 68,18.8"/>`,
+  ring:     `<path fill-rule="evenodd" d="M14,50a36,36 0 1,0 72,0a36,36 0 1,0 -72,0Z M33,50a17,17 0 1,0 34,0a17,17 0 1,0 -34,0Z"/>`,
+  plus:     `<polygon points="37,13 63,13 63,37 87,37 87,63 63,63 63,87 37,87 37,63 13,63 13,37 37,37" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>`,
+  crescent: `<path d="M64,15 A36,36 0 1,0 64,85 A40,40 0 0,1 64,15Z"/>`,
+  chevron:  `<polygon points="12,24 50,52 88,24 88,50 50,78 12,50" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>`,
+  leaf:     `<g transform="rotate(45 50 50)"><path d="M50,10 C80,30 80,70 50,90 C20,70 20,30 50,10Z"/></g>`,
+  drop:     `<path d="M50,10 C56,22 78,44 78,60 A28,28 0 0,1 22,60 C22,44 44,22 50,10Z"/>`,
+  sun:      `<g stroke="currentColor" stroke-width="8" stroke-linecap="round"><circle cx="50" cy="50" r="18" stroke="none"/>${[0,45,90,135,180,225,270,315].map(a=>{const r=Math.PI*a/180;return `<line x1="${(50+29*Math.cos(r)).toFixed(1)}" y1="${(50+29*Math.sin(r)).toFixed(1)}" x2="${(50+40*Math.cos(r)).toFixed(1)}" y2="${(50+40*Math.sin(r)).toFixed(1)}"/>`}).join('')}</g>`,
+  flower:   `<g>${[0,72,144,216,288].map(a=>{const r=Math.PI*(a-90)/180;return `<circle cx="${(50+21*Math.cos(r)).toFixed(1)}" cy="${(52+21*Math.sin(r)).toFixed(1)}" r="16"/>`}).join('')}<circle cx="50" cy="52" r="15"/></g>`,
+  mountain: `<polygon points="8,80 38,26 54,52 66,38 92,80" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/>`,
+  heart:    `<path d="M50,86 C22,66 12,50 12,35 A20,20 0 0,1 50,27 A20,20 0 0,1 88,35 C88,50 78,66 50,86Z"/>`,
+};
+
+const PALETTES = {
+  'Jewel':          ['#E63946','#F4A261','#E9C46A','#2A9D8F','#3A86FF','#8338EC'],
+  'Jewel (tuned)':  ['#C1121F','#F79009','#F06FAE','#2E9E44','#4CC9F0','#4B2A9B'],
+  'Colorblind-safe':['#E69F00','#56B4E9','#009E73','#F0E442','#0072B2','#CC79A7'],
+  'Earthy':         ['#B5523B','#D9A441','#6B8F71','#2F6F8F','#7A4E7E','#8C6A4F'],
+  'Candy':          ['#FF6B8B','#FFA94D','#FFD43B','#69DB7C','#4DABF7','#B197FC'],
+};
+
+const TILES = {
+  'Ivory':    { bg:'#F5EFE3', felt:'#2f5d50' },
+  'Slate':    { bg:'#2B2F36', felt:'#cfc6b4' },
+  'Midnight': { bg:'#14213D', felt:'#d8d2c4' },
+  'White':    { bg:'#FFFFFF', felt:'#3b4a5a' },
+};
+
+const VISION = { 'Normal':'none', 'Protan':'url(#protan)', 'Deutan':'url(#deutan)', 'Tritan':'url(#tritan)', 'Gray':'grayscale(1)' };
+
+const state = {
+  shapes: ['triangle','hexagon','ring','plus','crescent','drop'],
+  palette: 'Jewel',
+  tile: 'Ivory',
+  radius: 18,
+  size: 72,
+  vision: 'Normal',
+};
+
+const svg = (name, color) => `<svg viewBox="0 0 100 100" style="color:${color}" fill="currentColor">${SHAPES[name]}</svg>`;
+const tile = (s, c) => `<div class="tile" title="${s}">${svg(s, c)}</div>`;
+const $ = id => document.getElementById(id);
+
+function render() {
+  const root = document.documentElement.style;
+  root.setProperty('--tile', TILES[state.tile].bg);
+  root.setProperty('--felt', TILES[state.tile].felt);
+  root.setProperty('--radius', state.radius);
+  root.setProperty('--size', state.size / 100);
+  $('rv').textContent = state.radius + '%';
+  $('sv').textContent = state.size + '%';
+  $('sim').style.filter = VISION[state.vision];
+
+  $('pool').innerHTML = Object.keys(SHAPES).map(s =>
+    `<button class="${state.shapes.includes(s)?'on':''}" data-s="${s}" title="${s}"><svg viewBox="0 0 100 100" fill="currentColor">${SHAPES[s]}</svg></button>`).join('');
+  const n = state.shapes.length;
+  $('count').textContent = n === 6 ? '6 of 6 selected' : `${n} of 6 selected — ${n<6?'pick '+(6-n)+' more':'remove '+(n-6)}`;
+  $('count').className = 'count' + (n===6?'':' bad');
+
+  $('palettes').innerHTML = Object.entries(PALETTES).map(([k,v]) =>
+    `<button class="opt ${state.palette===k?'on':''}" data-p="${k}">${k}<span class="sw">${v.map(c=>`<i style="background:${c}"></i>`).join('')}</span></button>`).join('');
+  $('tiles').innerHTML = Object.entries(TILES).map(([k,v]) =>
+    `<button class="opt ${state.tile===k?'on':''}" data-t="${k}"><span class="chip" style="background:${v.bg}"></span>${k}</button>`).join('');
+  $('vision').innerHTML = Object.keys(VISION).map(k =>
+    `<button class="${state.vision===k?'on':''}" data-v="${k}">${k}</button>`).join('');
+
+  const shapes = state.shapes.slice(0, 6);
+  while (shapes.length < 6) shapes.push(null);
+  const colors = PALETTES[state.palette];
+
+  $('grid').innerHTML = colors.map(c => shapes.map(s => s ? tile(s, c) : `<div class="tile" style="opacity:.3"></div>`).join('')).join('');
+
+  // Sample board: a color line across, a shape line down, and a second color line.
+  const S = shapes, C = colors;
+  const cells = {};
+  const put = (r, col, s, c) => { if (S[s]) cells[r+','+col] = tile(S[s], C[c]); };
+  [0,1,2,3,4,5].forEach((i) => put(2, 1+i, i, 0));            // row 2: all red-ish, every shape
+  [0,1,3,4].forEach((c, i) => put(3+i, 3, 2, [1,2,3,4][i]));  // col 3 below: same shape, different colors
+  [0,1,2].forEach((i) => put(5, 4+i, [3,4,5][i], 3));          // row 5: same color, different shapes
+  put(1, 6, 5, 2); put(0, 6, 5, 5);                             // short column up
+  let html = '';
+  for (let r = 0; r < 7; r++) for (let c = 0; c < 9; c++) html += cells[r+','+c] || '<div class="tile empty" style="box-shadow:none"></div>';
+  $('board').innerHTML = html;
+
+  const hand = [[0,0],[1,3],[2,1],[3,5],[4,2],[5,4]].map(([s,c]) => S[s] ? tile(S[s], C[c]) : '').join('');
+  $('hand').innerHTML = hand;
+  $('hand2').innerHTML = hand;
+
+  $('export').value = JSON.stringify({ shapes: state.shapes, palette: state.palette, colors, tile: state.tile, tileColor: TILES[state.tile].bg, radius: state.radius, shapeSize: state.size }, null, 1);
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.s) { const s = b.dataset.s; state.shapes = state.shapes.includes(s) ? state.shapes.filter(x=>x!==s) : [...state.shapes, s]; }
+  if (b.dataset.p) state.palette = b.dataset.p;
+  if (b.dataset.t) state.tile = b.dataset.t;
+  if (b.dataset.v) state.vision = b.dataset.v;
+  render();
+});
+$('radius').oninput = e => { state.radius = +e.target.value; render(); };
+$('size').oninput = e => { state.size = +e.target.value; render(); };
+// Load a design from the URL, e.g. tiles.html#{"shapes":[...],"palette":"Jewel",...}
+try {
+  const h = JSON.parse(decodeURIComponent(location.hash.slice(1)) || '{}');
+  if (h.shapes) state.shapes = h.shapes;
+  if (h.palette) state.palette = h.palette;
+  if (h.tile) state.tile = h.tile;
+  if (h.radius != null) state.radius = h.radius;
+  if (h.shapeSize != null) state.size = h.shapeSize;
+  if (h.vision) state.vision = h.vision;
+} catch {}
+$('radius').value = state.radius; $('size').value = state.size;
+render();
+</script>
+</body>
+</html>
