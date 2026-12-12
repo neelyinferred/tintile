@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { evaluateMove, hasAnyMove, legalCells, toBoardMap, cellKey, type Cell, type Placement } from "../../shared/rules";
-import { shuffle, type TileId } from "../../shared/tiles";
+import type { TileId } from "../../shared/tiles";
 import { Board } from "../components/Board";
 import { Hand } from "../components/Hand";
 import { TileFace } from "../components/Tile";
@@ -99,6 +99,7 @@ export function GameScreen({ game }: { game: GameView }) {
   }
 
   function tapHandTile(tile: TileId) {
+    if (!myTurn) return;
     if (swapping) {
       setMarked((m) => {
         const next = new Set(m);
@@ -234,7 +235,15 @@ export function GameScreen({ game }: { game: GameView }) {
                         : "Tap or drag a tile onto the board.")}
             </p>
           )}
-          <Hand tiles={available} selected={selected} marked={marked} canDrag={myTurn && !swapping} onTap={tapHandTile} onDrop={place} />
+          <Hand
+            tiles={available}
+            selected={selected}
+            marked={marked}
+            canPlace={myTurn && !swapping}
+            onTap={tapHandTile}
+            onDrop={place}
+            onReorder={(tiles) => setOrder(tiles.concat(handInOrder.filter((t) => pendingTiles.has(t))))}
+          />
           <div className="controls">
             {swapping ? (
               <>
@@ -253,7 +262,6 @@ export function GameScreen({ game }: { game: GameView }) {
               </>
             ) : (
               <>
-                <button className="btn" onClick={() => setOrder(shuffle(handInOrder))} aria-label="Shuffle your tiles">Shuffle</button>
                 {myTurn && game.bagCount > 0 && (
                   <button className="btn" onClick={() => { setSwapping(true); setSelected(null); }}>Swap</button>
                 )}

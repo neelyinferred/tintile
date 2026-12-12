@@ -72,6 +72,7 @@ export function RulesContent() {
           Tap a tile you've placed to pick it up, then tap a new spot to move it. You can also drag it. Tap it again, or
           drag it back to your hand, to take it back.
         </li>
+        <li>Drag tiles within your tray to rearrange them, any time, even during someone else's turn.</li>
         <li>Turn on Hints to see where the selected tile can go.</li>
         <li>Drag the board to move around. Pinch or scroll to zoom.</li>
       </ul>
