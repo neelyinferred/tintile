@@ -64,6 +64,14 @@ export function GameScreen({ game }: { game: GameView }) {
     () => (settings.hints && myTurn && selected != null ? legalCells(boardMap, pending.filter((p) => p.tile !== selected), selected) : []),
     [settings.hints, myTurn, selected, boardMap, pending],
   );
+  // Let the other players see whether you have hints on.
+  const setHints = useMutation(api.games.setHints);
+  const myHintsShown = you ? game.players[you.seat].hints : undefined;
+  useEffect(() => {
+    if (!you || !playing || myHintsShown === undefined || myHintsShown === settings.hints) return;
+    setHints({ secret, gameId: game.id, on: settings.hints }).catch(() => {});
+  }, [you, playing, myHintsShown, settings.hints, setHints, game.id]);
+
   // Chime + visual cue when the turn passes to you, or when the game starts on your turn.
   // Against only computer players the turn comes straight back every move, so stay quiet
   // unless the tab is in the background.
@@ -170,7 +178,13 @@ export function GameScreen({ game }: { game: GameView }) {
           >
             <span className="name">
               {p.bot && <BotIcon level={p.bot} size={16} />}
-              <span>{i === you?.seat ? "You" : p.bot ? p.name.replace(/^Computer \((\w+)\)/, "$1") : p.name}</span>
+              <span className="who">{i === you?.seat ? "You" : p.bot ? p.name.replace(/^Computer \((\w+)\)/, "$1") : p.name}</span>
+              {p.hints && (
+                <span className="hint-badge" title={i === you?.seat ? "You have hints on" : `${p.name} has hints on`}>
+                  <HintBulb />
+                  <span className="sr-only">{i === you?.seat ? "You have hints on" : "has hints on"}</span>
+                </span>
+              )}
             </span>
             <span className="pts">{p.score}</span>
             <span className="tiles" aria-label={`${p.handCount} tiles in hand`}>{"▪".repeat(p.handCount)}</span>
@@ -383,5 +397,15 @@ function Settings({ onClose }: { onClose: () => void }) {
         <button className="btn primary" onClick={onClose}>Done</button>
       </div>
     </div>
+  );
+}
+
+/** A small lightbulb shown on the score card of anyone with hints on. */
+function HintBulb() {
+  return (
+    <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden>
+      <path d="M8 1.5a4.5 4.5 0 0 0-2.7 8.1c.5.4.7.9.7 1.4V12h4v-1c0-.5.2-1 .7-1.4A4.5 4.5 0 0 0 8 1.5Z" fill="#ffd166" stroke="#b7791f" strokeWidth="1.2" />
+      <path d="M6.2 13.6h3.6M6.8 15h2.4" stroke="#b7791f" strokeWidth="1.2" strokeLinecap="round" />
+    </svg>
   );
 }

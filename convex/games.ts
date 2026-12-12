@@ -132,6 +132,7 @@ export const get = query({
         score: p.score,
         timeMs: p.timeMs ?? 0,
         bot: p.bot ?? null,
+        hints: p.hints ?? false,
         handCount: seats[i].hand.length,
         isHost: p.guestId === game.hostId,
       })),
@@ -354,6 +355,20 @@ export const swap = mutation({
   handler: async (ctx, { secret, gameId, tiles }) => {
     const { game, seats, me, state } = await loadForMove(ctx, secret, gameId);
     await save(ctx, game, seats, applySwap(state, me, tiles), me);
+  },
+});
+
+/** Records whether a player has hints turned on, so everyone can see it on their score card. */
+export const setHints = mutation({
+  args: { secret: v.string(), gameId: v.id("games"), on: v.boolean() },
+  handler: async (ctx, { secret, gameId, on }) => {
+    const guest = await requireGuest(ctx, secret);
+    const game = await ctx.db.get(gameId);
+    if (!game || game.status === "finished") return;
+    const i = game.players.findIndex((p) => p.guestId === guest._id);
+    if (i < 0 || (game.players[i].hints ?? false) === on) return;
+    // Not a move: leave updatedAt and the turn timer alone.
+    await ctx.db.patch(gameId, { players: game.players.map((p, j) => (j === i ? { ...p, hints: on } : p)) });
   },
 });
 

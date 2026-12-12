@@ -20,7 +20,7 @@ export default defineSchema({
     hostId: v.id("guests"),
     // Seat order. Names are copied in at join time so the game reads in one fetch.
     // timeMs: total time this player has spent on their turns (optional: older games lack it).
-    players: v.array(v.object({ guestId: v.id("guests"), name: v.string(), score: v.number(), timeMs: v.optional(v.number()), bot: v.optional(botLevel) })),
+    players: v.array(v.object({ guestId: v.id("guests"), name: v.string(), score: v.number(), timeMs: v.optional(v.number()), bot: v.optional(botLevel), hints: v.optional(v.boolean()) })),
     board: v.array(v.object({ x: v.number(), y: v.number(), tile: v.number() })),
     bag: v.array(v.number()), // hidden: never returned by queries
     turn: v.number(),
