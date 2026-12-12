@@ -32,3 +32,4 @@ build/
 
 # Convex local backend data
 .convex/
+.env*
