@@ -15,6 +15,8 @@ type Props = {
   interactive: boolean;
   onCellTap: (cell: Cell) => void;
   onPendingTap: (index: number) => void;
+  /** Changes each time the board should play its "your turn" glow; 0 = none. */
+  glowKey?: number;
 };
 
 type View = { x: number; y: number; s: number }; // screen offset of world origin from viewport center, and zoom
@@ -29,7 +31,7 @@ export function cellAtPoint(clientX: number, clientY: number): Cell | null {
   return { x, y };
 }
 
-export function Board({ board, pending, highlight, hints, interactive, onCellTap, onPendingTap }: Props) {
+export function Board({ board, pending, highlight, hints, interactive, onCellTap, onPendingTap, glowKey = 0 }: Props) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>({ x: -CELL / 2, y: -CELL / 2, s: 1 });
   const viewRef = useRef(view);
@@ -238,6 +240,7 @@ export function Board({ board, pending, highlight, hints, interactive, onCellTap
           })}
         </div>
       </div>
+      {glowKey > 0 && <div key={glowKey} className="board-glow" aria-hidden />}
       <div className="board-tools">
         <button onClick={() => zoomBy(1.25)} aria-label="Zoom in">+</button>
         <button onClick={() => zoomBy(0.8)} aria-label="Zoom out">−</button>

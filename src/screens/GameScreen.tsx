@@ -11,6 +11,7 @@ import { goHome } from "../lib/route";
 import { errorMessage } from "../lib/errors";
 import { PALETTES, updateSettings, useSettings, type PaletteKey } from "../lib/settings";
 import { Logo } from "../App";
+import { useTurnAlert } from "../lib/alerts";
 import type { GameView } from "./Lobby";
 
 export function GameScreen({ game }: { game: GameView }) {
@@ -58,6 +59,16 @@ export function GameScreen({ game }: { game: GameView }) {
     () => (settings.hints && myTurn && selected != null ? legalCells(boardMap, pending, selected) : []),
     [settings.hints, myTurn, selected, boardMap, pending],
   );
+  // Chime + visual cue when the turn passes to you, or when the game starts on your turn.
+  const alertCount = useTurnAlert(myTurn, game.turnNumber === 1 && game.board.length === 0);
+  const [banner, setBanner] = useState(false);
+  useEffect(() => {
+    if (!alertCount) return;
+    setBanner(true);
+    const t = setTimeout(() => setBanner(false), 2600);
+    return () => clearTimeout(t);
+  }, [alertCount]);
+
   const stuck = useMemo(() => myTurn && pending.length === 0 && !hasAnyMove(boardMap, hand), [myTurn, pending.length, boardMap, hand]);
 
   useEffect(() => {
@@ -116,7 +127,12 @@ export function GameScreen({ game }: { game: GameView }) {
   const lastCells = game.lastMove?.kind === "play" ? game.lastMove.cells : [];
 
   return (
-    <div className="game">
+    <div className={`game${myTurn ? " my-turn" : ""}`}>
+      {banner && (
+        <div className="turn-banner" role="status" onClick={() => setBanner(false)}>
+          Your turn!
+        </div>
+      )}
       <header className="game-header">
         <Logo small />
         <span className="muted">Game {game.code}</span>
@@ -125,7 +141,10 @@ export function GameScreen({ game }: { game: GameView }) {
 
       <div className="scores">
         {game.players.map((p, i) => (
-          <div key={p.guestId} className={`score${playing && i === game.turn ? " turn" : ""}${i === you?.seat ? " me" : ""}`}>
+          <div
+            key={i === you?.seat ? `${p.guestId}-${alertCount}` : p.guestId}
+            className={`score${playing && i === game.turn ? " turn" : ""}${i === you?.seat ? " me" : ""}${i === you?.seat && alertCount ? " alerted" : ""}`}
+          >
             <span className="name">{i === you?.seat ? "You" : p.name}</span>
             <span className="pts">{p.score}</span>
             <span className="tiles" aria-label={`${p.handCount} tiles in hand`}>{"▪".repeat(p.handCount)}</span>
@@ -147,6 +166,7 @@ export function GameScreen({ game }: { game: GameView }) {
         highlight={pending.length ? [] : lastCells}
         hints={hints}
         interactive={myTurn && !swapping}
+        glowKey={myTurn ? alertCount : 0}
         onCellTap={(cell) => selected != null && place(selected, cell)}
         onPendingTap={returnPending}
       />
@@ -290,6 +310,10 @@ function Settings({ onClose }: { onClose: () => void }) {
             </label>
           ))}
         </fieldset>
+        <label className="toggle">
+          <input type="checkbox" checked={settings.sound} onChange={(e) => updateSettings({ sound: e.target.checked })} />
+          Play a sound when it's my turn
+        </label>
         <label className="toggle">
           <input type="checkbox" checked={settings.hints} onChange={(e) => updateSettings({ hints: e.target.checked })} />
           Show where the selected tile can go

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { secret } from "../lib/identity";
@@ -6,6 +6,7 @@ import { goToGame } from "../lib/route";
 import { errorMessage } from "../lib/errors";
 import { Logo } from "../App";
 import { NameForm } from "./NameForm";
+import { useNewKeyAlert } from "../lib/alerts";
 
 export function Home({ name }: { name: string }) {
   const games = useQuery(api.games.mine, { secret });
@@ -31,6 +32,9 @@ export function Home({ name }: { name: string }) {
     e.preventDefault();
     run(() => join({ secret, code }));
   }
+
+  const myTurnCodes = useMemo(() => games?.filter((g) => g.yourTurn).map((g) => g.code), [games]);
+  const fresh = useNewKeyAlert(myTurnCodes);
 
   const active = games?.filter((g) => g.status !== "finished") ?? [];
   const finished = games?.filter((g) => g.status === "finished").slice(0, 10) ?? [];
@@ -64,7 +68,7 @@ export function Home({ name }: { name: string }) {
           <ul className="game-list">
             {active.map((g) => (
               <li key={g.code}>
-                <button onClick={() => goToGame(g.code)} className={g.yourTurn ? "your-turn" : ""}>
+                <button onClick={() => goToGame(g.code)} className={`${g.yourTurn ? "your-turn" : ""}${g.yourTurn && fresh.has(g.code) ? " alerted" : ""}`}>
                   <span className="code">{g.code}</span>
                   <span className="who">{g.players.map((p) => p.name).join(", ")}</span>
                   <span className="state">{g.status === "lobby" ? "Waiting to start" : g.yourTurn ? "Your turn" : "Their turn"}</span>

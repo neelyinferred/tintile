@@ -12,9 +12,9 @@ export const COLOR_NAMES: Record<PaletteKey, string[]> = {
   colorblind: ["red", "orange", "pink", "green", "sky blue", "indigo"],
 };
 
-type Settings = { palette: PaletteKey; hints: boolean };
+type Settings = { palette: PaletteKey; hints: boolean; sound: boolean };
 const KEY = "tintile.settings";
-const DEFAULTS: Settings = { palette: "default", hints: false };
+const DEFAULTS: Settings = { palette: "default", hints: false, sound: true };
 
 let current: Settings = (() => {
   try {
@@ -31,6 +31,9 @@ export function updateSettings(patch: Partial<Settings>) {
   localStorage.setItem(KEY, JSON.stringify(current));
   listeners.forEach((l) => l());
 }
+
+/** Current settings, for code outside React (e.g. playing a sound). */
+export const getSettings = (): Settings => current;
 
 export function useSettings(): Settings {
   return useSyncExternalStore(
