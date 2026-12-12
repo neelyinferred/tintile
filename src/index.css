@@ -1,0 +1,169 @@
+:root {
+  --felt: #2f5d50;
+  --felt-dark: #244a40;
+  --tile: #f5efe3;
+  --tile-edge: #d9cfbb;
+  --ink: #1d2330;
+  --muted: #6b7280;
+  --paper: #fbf8f2;
+  --accent: #e9a23b;
+  --accent-ink: #3b2a0c;
+  --danger: #c0392b;
+  --radius: 10%;
+  font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  -webkit-tap-highlight-color: transparent;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; }
+button { font: inherit; color: inherit; }
+
+/* ---------- Generic ---------- */
+.page { max-width: 520px; margin: 0 auto; padding: 32px 20px 48px; display: flex; flex-direction: column; gap: 18px; }
+.page.center { min-height: 100%; justify-content: center; align-items: center; text-align: center; }
+.logo { font-size: 44px; margin: 0; letter-spacing: -0.03em; font-weight: 800; color: var(--felt); }
+.logo span { color: var(--accent); }
+.logo.small { font-size: 22px; cursor: pointer; }
+.tagline { color: var(--muted); margin: 0; }
+.muted { color: var(--muted); margin: 0; }
+.small { font-size: 13px; }
+.error { color: var(--danger); margin: 0; font-size: 14px; }
+.center-text { text-align: center; }
+h2 { font-size: 15px; margin: 0 0 8px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+
+.btn {
+  border: 1.5px solid #d6d0c4; background: #fff; border-radius: 10px; padding: 10px 16px;
+  cursor: pointer; font-weight: 600; touch-action: manipulation; white-space: nowrap;
+}
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.primary { background: var(--felt); border-color: var(--felt); color: #fff; }
+.btn.on { background: #fff4e0; border-color: var(--accent); }
+.btn.big { padding: 14px 20px; font-size: 17px; width: 100%; }
+.link { background: none; border: none; color: var(--felt); text-decoration: underline; cursor: pointer; padding: 0; }
+.card { background: #fff; border-radius: 16px; padding: 18px; box-shadow: 0 1px 3px rgba(0,0,0,.08); display: flex; flex-direction: column; gap: 12px; }
+input[type="text"], input:not([type]) {
+  font: inherit; padding: 11px 12px; border: 1.5px solid #d6d0c4; border-radius: 10px; background: #fff; width: 100%;
+}
+input:focus-visible, .btn:focus-visible, .hand-tile:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.name-form { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 320px; text-align: left; }
+.name-form label { font-weight: 600; font-size: 14px; }
+
+/* ---------- Home ---------- */
+.home .hello p { margin: 0; }
+.join { display: flex; gap: 8px; }
+.join input { text-transform: uppercase; letter-spacing: .15em; font-weight: 700; }
+.game-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.game-list button {
+  width: 100%; display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; text-align: left;
+  padding: 12px 14px; border-radius: 12px; border: 1.5px solid #e7e1d6; background: #fff; cursor: pointer;
+}
+.game-list button.your-turn { border-color: var(--accent); background: #fff8ec; }
+.game-list .code { font-weight: 800; letter-spacing: .1em; color: var(--felt); }
+.game-list .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 14px; }
+.game-list .state { font-size: 13px; font-weight: 600; }
+.your-turn .state { color: #b06d00; }
+.rules summary { cursor: pointer; font-weight: 600; color: var(--felt); }
+.rules ul { padding-left: 20px; color: #444; font-size: 15px; }
+
+/* ---------- Lobby ---------- */
+.lobby .card { align-items: center; text-align: center; }
+.big-code { font-size: 44px; font-weight: 800; letter-spacing: .2em; margin: 0; color: var(--felt); }
+.players { list-style: none; padding: 0; margin: 0; width: 100%; }
+.players li { padding: 10px 4px; border-bottom: 1px solid #eee; font-weight: 600; display: flex; gap: 8px; align-items: center; justify-content: center; }
+.tag { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; background: #eef4f1; color: var(--felt); padding: 2px 7px; border-radius: 99px; }
+
+/* ---------- Game layout ---------- */
+.game {
+  height: 100dvh; display: grid; grid-template-rows: auto auto auto 1fr auto; grid-template-columns: minmax(0, 1fr); max-width: 900px; margin: 0 auto;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.game-header { display: flex; align-items: center; gap: 12px; padding: 8px 14px; }
+.game-header .muted { flex: 1; font-size: 14px; }
+.icon-btn { border: none; background: none; font-size: 22px; cursor: pointer; padding: 4px 8px; }
+
+.scores { display: flex; gap: 6px; padding: 0 10px 6px; overflow-x: auto; }
+.score, .bag {
+  flex: 1 1 0; min-width: 64px; background: #fff; border-radius: 10px; padding: 6px 10px; display: grid;
+  grid-template-columns: 1fr auto; align-items: baseline; border: 2px solid transparent; box-shadow: 0 1px 2px rgba(0,0,0,.06);
+}
+.bag { flex: 0 0 auto; background: transparent; box-shadow: none; column-gap: 6px; }
+.score .name, .bag .name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.score .pts, .bag .pts { font-weight: 800; font-size: 18px; }
+.score .tiles { grid-column: 1 / -1; font-size: 9px; letter-spacing: 1px; color: #b8b0a2; line-height: 1; height: 9px; }
+.score.turn { border-color: var(--accent); }
+.score.me .name { color: var(--felt); }
+
+.status { margin: 0; padding: 2px 14px 8px; font-size: 14px; color: var(--muted); min-height: 1.45em; }
+.status.mine { color: var(--ink); font-weight: 600; }
+
+/* ---------- Board ---------- */
+.board-wrap { position: relative; min-height: 0; margin: 0 10px; }
+.board-viewport {
+  position: absolute; inset: 0; overflow: hidden; border-radius: 16px; touch-action: none; cursor: grab;
+  background:
+    radial-gradient(circle at 50% 40%, rgba(255,255,255,.06), transparent 70%),
+    var(--felt);
+}
+.board-viewport:active { cursor: grabbing; }
+.board-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.cell { position: absolute; width: 60px; height: 60px; padding: 2px; }
+.cell.empty::after {
+  content: ""; position: absolute; inset: 3px; border-radius: var(--radius); border: 1px dashed rgba(255,255,255,.08);
+}
+.interactive .cell.empty::after { border-color: rgba(255,255,255,.14); }
+.cell.empty.hint::after { background: rgba(233,162,59,.25); border: 2px solid rgba(233,162,59,.85); }
+.cell.empty.drop-target::after { background: rgba(255,255,255,.25); border: 2px solid #fff; }
+.cell.tile > svg, .hand-tile > svg, .drag-ghost > svg, .mini-tile > svg {
+  width: 100%; height: 100%; display: block; background: var(--tile); border-radius: var(--radius);
+  box-shadow: inset 0 -3px 0 rgba(0,0,0,.12), 0 2px 3px rgba(0,0,0,.25);
+}
+.cell.tile.pending > svg { box-shadow: 0 0 0 3px var(--accent), 0 4px 8px rgba(0,0,0,.35); cursor: pointer; }
+.cell.tile.last > svg { box-shadow: inset 0 -3px 0 rgba(0,0,0,.12), 0 0 0 2px rgba(255,255,255,.75); }
+.board-tools { position: absolute; right: 8px; bottom: 8px; display: flex; flex-direction: column; gap: 6px; }
+.board-tools button {
+  width: 38px; height: 38px; border-radius: 10px; border: none; background: rgba(255,255,255,.88);
+  font-size: 20px; font-weight: 700; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,.25);
+}
+
+/* ---------- Tray (hand + controls) ---------- */
+.tray { padding: 8px 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.preview { margin: 0; text-align: center; font-weight: 700; color: var(--felt); font-size: 15px; min-height: 1.45em; }
+.preview.bad { color: var(--danger); font-weight: 600; }
+.hand { display: flex; justify-content: center; gap: 6px; min-height: 58px; }
+.hand-tile {
+  width: min(calc((100vw - 50px) / 6), 58px); flex: 0 0 auto; aspect-ratio: 1; padding: 0; border: none; background: none; cursor: pointer;
+  touch-action: none; transition: transform .12s;
+}
+.hand-tile.selected { transform: translateY(-8px); }
+.hand-tile.selected > svg { box-shadow: 0 0 0 3px var(--accent), 0 6px 10px rgba(0,0,0,.25); }
+.hand-tile.marked > svg { box-shadow: 0 0 0 3px var(--danger); opacity: .75; }
+.hand-tile.dragging { opacity: .3; }
+.drag-ghost { position: fixed; width: 60px; height: 60px; transform: translate(-50%, -60%) scale(1.1); pointer-events: none; z-index: 50; }
+.controls { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+
+/* ---------- Modals ---------- */
+.modal-backdrop { position: fixed; inset: 0; background: rgba(20,25,30,.5); display: grid; place-items: center; padding: 20px; z-index: 40; }
+.modal { background: #fff; border-radius: 18px; padding: 22px; width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 14px; }
+.modal h2 { font-size: 24px; text-transform: none; letter-spacing: -0.01em; color: var(--ink); margin: 0; }
+.modal .row { display: flex; gap: 8px; justify-content: flex-end; }
+.final { list-style: none; margin: 0; padding: 0; }
+.final li { display: flex; justify-content: space-between; padding: 8px 4px; border-bottom: 1px solid #eee; }
+.final li.winner { font-weight: 700; color: var(--felt); }
+.floating { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 30; box-shadow: 0 3px 10px rgba(0,0,0,.3); }
+.btn.primary.floating { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+fieldset { border: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+legend { font-weight: 600; margin-bottom: 6px; }
+.palette-option { display: flex; align-items: center; gap: 10px; padding: 10px; border: 2px solid #e7e1d6; border-radius: 12px; cursor: pointer; }
+.palette-option.on { border-color: var(--felt); background: #f2f7f5; }
+.palette-option .swatches { margin-left: auto; display: flex; gap: 3px; }
+.mini-tile { width: 22px; height: 22px; display: block; }
+.mini-tile > svg { box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.toggle { display: flex; gap: 10px; align-items: center; }
+
+@media (min-width: 700px) {
+  .cell.tile > svg { border-radius: 8px; }
+  .hand-tile { width: 62px; }
+}

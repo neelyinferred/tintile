@@ -1,6 +1,23 @@
 # Tintile
 
-An online tile-laying game about matching colors and shapes.
+An online tile-laying game about matching colors and shapes. Players open a link, pick a name and play together from their own devices. You can play live or come back later to take your turn.
+
+## Running locally
+
+```sh
+npm install
+npm run dev     # starts the Convex backend (locally, no account needed) and the Vite dev server
+npm test        # rules and engine tests
+```
+
+Then open http://localhost:5173. To play against yourself, open a second browser profile or a private window. Each one acts as a separate player.
+
+## How it's built
+
+- **shared/**: the game rules (`rules.ts`) and turn engine (`engine.ts`), written as pure TypeScript and covered by `rules.test.ts`. The browser uses them for score previews and hints. The server uses the same code to check every move.
+- **convex/**: the backend (database layout, guest identity, lobby and turn functions). The bag and every player's hand stay on the server. Each player only receives their own hand.
+- **src/**: the React app (home and lobby screens, the board with pan and zoom, the hand with tap or drag to place, and settings).
+- Players don't need accounts. Each browser keeps a random secret in localStorage, which identifies it to the server.
 
 ## How to play
 
