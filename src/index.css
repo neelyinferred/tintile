@@ -92,13 +92,19 @@ input:focus-visible, .btn:focus-visible, .hand-tile:focus-visible { outline: 3px
 .icon-btn { border: none; background: none; font-size: 22px; cursor: pointer; padding: 4px 8px; }
 
 .scores { display: flex; gap: 6px; padding: 0 10px 6px; overflow-x: auto; }
-.score, .bag {
-  flex: 1 1 0; min-width: 64px; background: #fff; border-radius: 10px; padding: 6px 10px; display: grid;
+.score {
+  flex: 1 1 0; min-width: 64px; background: #fff; border-radius: 10px; padding: 6px 8px; display: grid;
   grid-template-columns: 1fr auto; align-items: baseline; border: 2px solid transparent; box-shadow: 0 1px 2px rgba(0,0,0,.06);
 }
-.bag { flex: 0 0 auto; background: transparent; box-shadow: none; column-gap: 6px; }
-.score .name, .bag .name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.score .pts, .bag .pts { font-weight: 800; font-size: 18px; }
+/* Name on its own line so it gets the card's full width; score and time below, then the tile dots. */
+.score { grid-template-areas: "name name" "pts time" "tiles tiles"; column-gap: 4px; }
+.score .name { grid-area: name; display: flex; align-items: center; gap: 4px; min-width: 0; }
+.score .name > :last-child { overflow: hidden; text-overflow: ellipsis; }
+.score .pts { grid-area: pts; }
+.score .time { grid-area: time; }
+.score .tiles { grid-area: tiles; margin-top: 3px; }
+.score .name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.score .pts { font-weight: 800; font-size: 18px; }
 .score .tiles { font-size: 9px; letter-spacing: 1px; color: #b8b0a2; line-height: 1; height: 9px; overflow: hidden; }
 .score .time { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; line-height: 1; text-align: right; }
 .score.turn { border-color: var(--accent); }
@@ -250,3 +256,11 @@ legend { font-weight: 600; margin-bottom: 6px; }
 .example.bad b { color: var(--danger); }
 .example.bad .example-tiles { opacity: .85; }
 .home .rules .rules-content { margin-top: 8px; }
+
+/* ---------- Computer player icons ---------- */
+.bot-icon { flex: 0 0 auto; display: inline-block; vertical-align: middle; }
+.add-bot .btn { display: inline-flex; align-items: center; gap: 4px; }
+.tag.bot-tag { background: #eef3f1; color: #2e5e4e; }
+.final-name { display: inline-flex; align-items: center; gap: 6px; }
+.bag-count { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.bag-count b { color: var(--ink); font-size: 15px; }

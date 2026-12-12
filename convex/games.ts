@@ -8,8 +8,12 @@ import { applyPass, applyPlay, applySwap, startGame, type EngineResult, type Gam
 import { MAX_PLAYERS, MIN_PLAYERS } from "../shared/tiles";
 import type { BotLevel } from "../shared/ai";
 
-const BOT_LABEL: Record<BotLevel, string> = { easy: "Easy", medium: "Medium", hard: "Hard" };
-/** A computer player "thinks" for 0.9–1.8s so people can follow what it played. */
+/** Each computer player gets a random name from its level's list, not already used in the game. */
+const BOT_NAMES: Record<BotLevel, string[]> = {
+  easy: ["Penny", "Milo", "Sunny", "Ollie"],
+  medium: ["Martha", "Gus", "Hazel", "Walter"],
+  hard: ["Rex", "Viktor", "Brutus", "Magda"],
+};
 // Computer players wait 5–10 seconds before moving, so their turns feel like a person's.
 const botDelay = () => 5000 + Math.floor(Math.random() * 5000);
 
@@ -285,8 +289,11 @@ export const addBot = mutation({
   handler: async (ctx, { secret, gameId, level }) => {
     const game = await requireHostInLobby(ctx, secret, gameId);
     if (game.players.length >= MAX_PLAYERS) throw new ConvexError(`The game is full (${MAX_PLAYERS} players).`);
-    const sameLevel = game.players.filter((p) => p.bot === level).length;
-    const name = `Computer (${BOT_LABEL[level]})${sameLevel ? ` ${sameLevel + 1}` : ""}`;
+    const taken = new Set(game.players.map((p) => p.name.toLowerCase()));
+    const free = BOT_NAMES[level].filter((n) => !taken.has(n.toLowerCase()));
+    const name = free.length
+      ? free[Math.floor(Math.random() * free.length)]
+      : `${BOT_NAMES[level][0]} ${game.players.length + 1}`;
     // The secret has a ':' so it fails the sign-in format check: nobody can act as this player.
     const guestId = await ctx.db.insert("guests", { secret: `bot:${gameId}:${game.players.length}:${Date.now()}`, name, bot: level });
     await ctx.db.insert("seats", { gameId, guestId, hand: [] });

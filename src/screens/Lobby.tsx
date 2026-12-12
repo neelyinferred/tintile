@@ -6,6 +6,7 @@ import { secret } from "../lib/identity";
 import { gameLink, goHome } from "../lib/route";
 import { errorMessage } from "../lib/errors";
 import { MAX_PLAYERS, MIN_PLAYERS } from "../../shared/tiles";
+import { BotIcon, BOT_LEVEL_LABEL } from "../components/BotIcon";
 import { Logo } from "../App";
 
 export type GameView = NonNullable<FunctionReturnType<typeof api.games.get>>;
@@ -59,8 +60,9 @@ export function Lobby({ game }: { game: GameView }) {
         <ul className="players">
           {game.players.map((p, i) => (
             <li key={p.guestId}>
-              {p.bot && <span aria-hidden>🤖</span>}
+              {p.bot && <BotIcon level={p.bot} size={28} title="" />}
               {p.name}
+              {p.bot && <span className="tag bot-tag">{BOT_LEVEL_LABEL[p.bot]} computer</span>}
               {i === game.you?.seat && <span className="tag">you</span>}
               {p.isHost && <span className="tag">host</span>}
               {p.bot && game.isHost && (
@@ -77,7 +79,7 @@ export function Lobby({ game }: { game: GameView }) {
             <div className="row">
               {(["easy", "medium", "hard"] as const).map((level) => (
                 <button key={level} className="btn" onClick={() => act(() => addBot({ secret, gameId: game.id, level }))}>
-                  + {level[0].toUpperCase() + level.slice(1)}
+                  <BotIcon level={level} size={22} title="" /> + {BOT_LEVEL_LABEL[level]}
                 </button>
               ))}
             </div>

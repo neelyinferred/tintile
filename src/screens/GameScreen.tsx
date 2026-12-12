@@ -13,6 +13,7 @@ import { PALETTES, updateSettings, useSettings, type PaletteKey } from "../lib/s
 import { Logo } from "../App";
 import { useTurnAlert } from "../lib/alerts";
 import { HowToPlayModal } from "../components/HowToPlay";
+import { BotIcon } from "../components/BotIcon";
 import { formatDuration, timerLevel, useNow } from "../lib/time";
 import type { GameView } from "./Lobby";
 
@@ -168,24 +169,23 @@ export function GameScreen({ game }: { game: GameView }) {
             className={`score${playing && i === game.turn ? " turn" : ""}${i === you?.seat ? " me" : ""}${i === you?.seat && alertCount ? " alerted" : ""}`}
           >
             <span className="name">
-              {p.bot && <span aria-label="Computer player">🤖 </span>}
-              {i === you?.seat ? "You" : p.bot ? p.name.replace(/^Computer \((\w+)\)/, "$1") : p.name}
+              {p.bot && <BotIcon level={p.bot} size={16} />}
+              <span>{i === you?.seat ? "You" : p.bot ? p.name.replace(/^Computer \((\w+)\)/, "$1") : p.name}</span>
             </span>
             <span className="pts">{p.score}</span>
             <span className="tiles" aria-label={`${p.handCount} tiles in hand`}>{"▪".repeat(p.handCount)}</span>
             <span className="time" title="Total time spent on turns">{formatDuration(totalTime(i))}</span>
           </div>
         ))}
-        <div className="bag" title="Tiles left in the bag">
-          <span className="name">Bag</span>
-          <span className="pts">{game.bagCount}</span>
-        </div>
       </div>
 
       <div className="status-row">
         <p className={`status${myTurn ? " mine" : ""}`} aria-live="polite">
           {statusText(game, myTurn, current?.name, !!current?.bot)}
         </p>
+        <span className="bag-count" title="Tiles left in the bag">
+          Bag <b>{game.bagCount}</b>
+        </span>
         {playing && (
           <span
             className={`turn-timer ${timerLevel(turnElapsed)}`}
@@ -331,7 +331,10 @@ function GameOver({ game }: { game: GameView }) {
         <ol className="final">
           {ranked.map((p) => (
             <li key={p.guestId} className={game.winners.includes(p.i) ? "winner" : ""}>
-              <span>{p.i === game.you?.seat ? "You" : p.name}</span>
+              <span className="final-name">
+                {p.bot && <BotIcon level={p.bot} size={20} />}
+                {p.i === game.you?.seat ? "You" : p.name}
+              </span>
               <span className="final-time" title="Total time spent on turns">{formatDuration(p.timeMs)}</span>
               <b>{p.score}</b>
             </li>
